@@ -110,12 +110,21 @@
   }
   thead th.vendor { text-align: center; min-width: 150px; }
   .vendorhead { display: flex; flex-direction: column; align-items: center; gap: 4px; }
-  .vendorhead input {
-    font-family: var(--sans); font-weight: 650; font-size: 14px; text-align: center;
+  .vendorhead select {
+    font-family: var(--sans); font-weight: 650; font-size: 14px; text-align: center; text-align-last: center;
     border: none; border-bottom: 1px dashed var(--line-strong); background: transparent;
-    width: 100%; padding: 2px 0; color: var(--ink);
+    width: 100%; padding: 2px 18px 3px 0; color: var(--ink); cursor: pointer;
+    appearance: none; -webkit-appearance: none;
   }
-  .vendorhead input:focus { outline: none; border-bottom-color: var(--accent); }
+  .vendorhead select:focus { outline: none; border-bottom-color: var(--accent); }
+  .vendorhead select:hover { border-bottom-color: var(--accent); }
+  .vendorhead .othername {
+    font-family: var(--sans); font-size: 12px; text-align: center; font-style: italic;
+    border: none; border-bottom: 1px dashed var(--line-strong); background: transparent;
+    width: 100%; padding: 1px 0 2px; color: var(--muted);
+  }
+  .vendorhead .othername:focus { outline: none; border-bottom-color: var(--accent); color: var(--ink); font-style: normal; }
+  .vendorhead .othername::placeholder { color: var(--line-strong); }
   .vendorhead .score {
     font-family: var(--mono); font-size: 20px; font-weight: 600; color: var(--accent);
     letter-spacing: -0.01em;
@@ -180,10 +189,30 @@
 
   .disclaimer { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: 6px; max-width: 70ch; }
 
+  /* Weight-overflow toast */
+  .toast {
+    position: fixed; right: 22px; bottom: 22px; z-index: 50;
+    display: flex; align-items: center; gap: 10px;
+    background: var(--ink); color: #fff; border-radius: 10px;
+    padding: 13px 16px; box-shadow: var(--shadow); max-width: 320px;
+    transform: translateY(12px); opacity: 0; pointer-events: none;
+    transition: transform .18s ease, opacity .18s ease;
+  }
+  .toast.show { transform: translateY(0); opacity: 1; pointer-events: auto; }
+  .toast .dot { background: var(--red); }
+  .toast .msg { font-size: 13px; line-height: 1.4; }
+  .toast .msg b { font-family: var(--mono); color: #ffb3ba; }
+  .toast .close {
+    margin-left: 2px; background: none; border: none; color: #cfd0da; font-size: 15px;
+    line-height: 1; padding: 2px 4px; cursor: pointer;
+  }
+  .toast .close:hover { color: #fff; background: none; }
+
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
   @media (max-width: 640px) {
     .wrap { padding: 28px 16px 72px; }
     .method-note { font-size: 10.5px; }
+    .toast { left: 16px; right: 16px; bottom: 16px; max-width: none; }
   }
 </style>
 </head>
@@ -197,7 +226,7 @@
 
   <div class="method-note">
     <span><span class="dot"></span> Weights encode what the client actually values</span>
-    <span><span class="dot amber"></span> Scores are evidence-based, from vendor trials and RFP responses</span>
+    <span><span class="dot amber"></span> Scores load as baselines, then get overwritten by trial and RFP evidence</span>
     <span><span class="dot red"></span> A gap on a high-weight criterion is a dealbreaker, not a deduction</span>
   </div>
 
@@ -237,7 +266,7 @@
   <div class="legend">
     <div class="card">
       <h3>Scoring scale</h3>
-      <p>Score each TMS 1–5 per criterion against evidence, not marketing.</p>
+      <p>Each TMS loads with a baseline 1–5 per criterion. Recalibrate against evidence as you get it.</p>
       <div class="scale-row"><b>1</b> absent / blocker</div>
       <div class="scale-row"><b>3</b> present, workable</div>
       <div class="scale-row"><b>5</b> best-in-class, proven at scale</div>
@@ -249,17 +278,24 @@
     </div>
     <div class="card">
       <h3>How to use it</h3>
-      <p>Set weights with the client before scoring. Score from trials and RFP answers. The number ranks candidates; the evidence behind each score is the deliverable you present.</p>
+      <p>Set weights with the client first. Baseline scores are a starting point, not a verdict — overwrite them with trial results and RFP answers per engagement. The evidence behind each adjusted score is the deliverable you present.</p>
     </div>
   </div>
 
-  <p class="disclaimer">Framework demonstrator. Criteria and weights are the starting point for a client evaluation; scores are entered per engagement against trials and RFP responses.</p>
+  <p class="disclaimer">Framework demonstrator. Criteria, weights, and baseline scores are starting points for a client evaluation; recalibrate scores per engagement against trial and RFP evidence.</p>
 
   <footer class="foot">
     <span>Natalija Marić · Žirafin jezik j.d.o.o.</span>
     <span><a href="https://zirafinjezik.hr">zirafinjezik.hr</a> · <a href="https://www.linkedin.com/in/natalija-maric-zirafinjezik">LinkedIn</a></span>
   </footer>
 </div>
+
+<div class="toast" id="weightToast" role="status" aria-live="polite">
+  <span class="dot"></span>
+  <span class="msg" id="weightToastMsg"></span>
+  <button class="close" id="weightToastClose" aria-label="Dismiss">&times;</button>
+</div>
+
 
 <script>
 (function () {
@@ -296,20 +332,55 @@
       tag: "Commercial" }
   ];
 
-  // Generic placeholders — no scores. This is a method demonstrator, not a vendor ranking.
-  const EXAMPLE = [
-    { name: "TMS A", scores: {} },
-    { name: "TMS B", scores: {} },
-    { name: "TMS C", scores: {} }
+  // Fixed catalog — dropdown-only vendor selection, no custom entries.
+  // Scores are general starting points based on public positioning and known
+  // architecture (API-first vs. legacy, workflow depth, connector breadth).
+  // They are NOT vendor-verified facts — recalibrate per engagement.
+  const VENDOR_CATALOG = [
+    { id: "memoq", name: "memoQ", scores: {
+      api: 3, compliance: 3, quality: 3, fileeng: 5, automation: 3, connectors: 3, vendorneutral: 4, tco: 3, support: 4 } },
+    { id: "trados", name: "RWS Trados Enterprise", scores: {
+      api: 3, compliance: 4, quality: 4, fileeng: 5, automation: 3, connectors: 3, vendorneutral: 3, tco: 2, support: 4 } },
+    { id: "phrase", name: "Phrase", scores: {
+      api: 5, compliance: 3, quality: 4, fileeng: 4, automation: 4, connectors: 5, vendorneutral: 5, tco: 3, support: 3 } },
+    { id: "xtm", name: "XTM Cloud", scores: {
+      api: 4, compliance: 4, quality: 4, fileeng: 3, automation: 5, connectors: 3, vendorneutral: 3, tco: 3, support: 3 } },
+    { id: "smartling", name: "Smartling", scores: {
+      api: 5, compliance: 4, quality: 3, fileeng: 3, automation: 4, connectors: 5, vendorneutral: 3, tco: 2, support: 4 } },
+    { id: "across", name: "Across Language Server", scores: {
+      api: 3, compliance: 4, quality: 3, fileeng: 4, automation: 3, connectors: 2, vendorneutral: 3, tco: 3, support: 3 } },
+    { id: "crowdin", name: "Crowdin", scores: {
+      api: 5, compliance: 3, quality: 2, fileeng: 4, automation: 4, connectors: 5, vendorneutral: 4, tco: 4, support: 3 } },
+    { id: "lokalise", name: "Lokalise", scores: {
+      api: 5, compliance: 3, quality: 2, fileeng: 4, automation: 4, connectors: 5, vendorneutral: 4, tco: 3, support: 3 } },
+    { id: "worldserver", name: "RWS WorldServer", scores: {
+      api: 3, compliance: 5, quality: 4, fileeng: 4, automation: 5, connectors: 3, vendorneutral: 2, tco: 2, support: 4 } },
+    { id: "globallink", name: "GlobalLink", scores: {
+      api: 3, compliance: 5, quality: 3, fileeng: 4, automation: 4, connectors: 4, vendorneutral: 2, tco: 2, support: 4 } },
+    { id: "other", name: "Other (custom)", scores: {} } // unlisted TMS — no baseline, score from scratch, unlimited reuse
   ];
+
+  function catalogById(id) { return VENDOR_CATALOG.find(v => v.id === id) || null; }
+  function nextUnusedCatalogId() {
+    const used = vendors.map(v => v.catalogId);
+    const nextFixed = VENDOR_CATALOG.find(c => c.id !== "other" && used.indexOf(c.id) === -1);
+    return nextFixed ? nextFixed.id : "other"; // Other is never exhausted
+  }
 
   let vendors = [];
   const weights = {};
 
+  function makeVendor(catalogId) {
+    const c = catalogById(catalogId);
+    return { catalogId: catalogId, scores: Object.assign({}, c.scores), customName: "" };
+  }
+
   function seed() {
     CRITERIA.forEach(c => weights[c.id] = c.weight);
-    vendors = EXAMPLE.map(v => ({ name: v.name, scores: Object.assign({}, v.scores) }));
+    vendors = ["memoq", "trados", "phrase"].map(makeVendor);
   }
+
+  function escapeAttr(s) { return String(s).replace(/"/g, "&quot;").replace(/</g, "&lt;"); }
 
   // ---- Rendering ------------------------------------------------------------
   const body = document.getElementById("body");
@@ -338,9 +409,18 @@
       const th = document.createElement("th");
       th.className = "vendor";
       const tot = vendorTotal(v);
+      const usedElsewhere = vendors.filter((o, oi) => oi !== i).map(o => o.catalogId);
+      const options = VENDOR_CATALOG.map(c =>
+        '<option value="' + c.id + '"' +
+          (c.id === v.catalogId ? " selected" : "") +
+          (c.id !== "other" && usedElsewhere.indexOf(c.id) !== -1 ? " disabled" : "") +
+        '>' + c.name + '</option>'
+      ).join("");
       th.innerHTML =
         '<div class="vendorhead">' +
-          '<input value="' + escapeAttr(v.name) + '" data-vi="' + i + '" aria-label="TMS name">' +
+          '<select data-vsel="' + i + '" aria-label="Choose TMS">' + options + '</select>' +
+          (v.catalogId === "other" ?
+            '<input type="text" class="othername" data-oname="' + i + '" value="' + escapeAttr(v.customName || "") + '" placeholder="Name this TMS" aria-label="Custom TMS name">' : '') +
           '<span class="score">' + (tot == null ? "—" : tot.toFixed(1)) + '<small>/100</small></span>' +
           (vendors.length > 1 ? '<button class="rmvendor" data-rm="' + i + '">remove</button>' : '') +
         '</div>';
@@ -413,7 +493,28 @@
     const meta = document.getElementById("weightsum");
     meta.textContent = "Σ weights = " + sum;
     meta.className = sum === 100 ? "" : "over";
+    updateWeightToast(sum);
   }
+
+  // ---- Weight-overflow toast -------------------------------------------------
+  const toastEl = document.getElementById("weightToast");
+  const toastMsgEl = document.getElementById("weightToastMsg");
+  let toastDismissed = false; // stays hidden after manual close, until back under 100 then over again
+
+  function updateWeightToast(sum) {
+    if (sum > 100) {
+      toastMsgEl.innerHTML = "Weights total <b>" + sum + "</b> — that's " + (sum - 100) + " over 100. Trim something before comparing totals.";
+      if (!toastDismissed) toastEl.classList.add("show");
+    } else {
+      toastEl.classList.remove("show");
+      toastDismissed = false; // reset so the next overflow shows again
+    }
+  }
+
+  document.getElementById("weightToastClose").addEventListener("click", () => {
+    toastDismissed = true;
+    toastEl.classList.remove("show");
+  });
 
   // ---- Events ---------------------------------------------------------------
   document.addEventListener("click", e => {
@@ -428,13 +529,23 @@
     if (rm != null) { vendors.splice(Number(rm), 1); render(); return; }
   });
 
+  document.addEventListener("change", e => {
+    const vsel = e.target.getAttribute("data-vsel");
+    if (vsel != null) {
+      const i = Number(vsel);
+      if (e.target.value === vendors[i].catalogId) return; // same vendor picked again — leave scores alone
+      vendors[i] = makeVendor(e.target.value);
+      render();
+    }
+  });
+
   document.addEventListener("input", e => {
     const wt = e.target.getAttribute("data-wt");
     if (wt) { weights[wt] = e.target.value === "" ? 0 : Math.max(0, Number(e.target.value)); 
       // update only totals + bar without full re-render to keep focus
       updateTotals(); renderWeightbar(); return; }
-    const vi = e.target.getAttribute("data-vi");
-    if (vi != null) { vendors[vi].name = e.target.value; }
+    const oname = e.target.getAttribute("data-oname");
+    if (oname != null) { vendors[Number(oname)].customName = e.target.value; return; }
   });
 
   function updateTotals() {
@@ -453,10 +564,11 @@
     });
   }
 
-  document.getElementById("addVendor").addEventListener("click", () => {
-    const blank = {};
-    CRITERIA.forEach(c => blank[c.id] = 3);
-    vendors.push({ name: "New TMS", scores: blank });
+  const addVendorBtn = document.getElementById("addVendor");
+
+  addVendorBtn.addEventListener("click", () => {
+    const nextId = nextUnusedCatalogId();
+    vendors.push(makeVendor(nextId));
     render();
   });
 
@@ -467,7 +579,7 @@
       generated: new Date().toISOString(),
       criteria: CRITERIA.map(c => ({ id: c.id, name: c.name, weight: Number(weights[c.id]) || 0 })),
       vendors: vendors.map(v => ({
-        name: v.name,
+        name: v.catalogId === "other" && v.customName && v.customName.trim() ? v.customName.trim() : catalogById(v.catalogId).name,
         scores: v.scores,
         weightedTotal: (function(){ const t = vendorTotal(v); return t == null ? null : Number(t.toFixed(1)); })()
       }))
@@ -479,8 +591,6 @@
     a.click();
     URL.revokeObjectURL(a.href);
   });
-
-  function escapeAttr(s) { return String(s).replace(/"/g, "&quot;").replace(/</g, "&lt;"); }
 
   // ---- Init -----------------------------------------------------------------
   seed();
