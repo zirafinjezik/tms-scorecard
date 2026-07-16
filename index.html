@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>TMS Evaluation Scorecard</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2334386b'/%3E%3Crect x='7' y='8' width='18' height='4' rx='2' fill='%23eef0f4'/%3E%3Crect x='7' y='14.5' width='13' height='4' rx='2' fill='%23eef0f4' opacity='.7'/%3E%3Crect x='7' y='21' width='8' height='4' rx='2' fill='%23eef0f4' opacity='.45'/%3E%3C/svg%3E">
 <style>
   :root {
     --ink: #16161d;
@@ -111,11 +112,14 @@
   thead th.vendor { text-align: center; min-width: 150px; }
   .vendorhead { display: flex; flex-direction: column; align-items: center; gap: 4px; }
   .vendorhead select {
-    font-family: var(--sans); font-weight: 650; font-size: 14px; text-align: center; text-align-last: center;
+    font-family: var(--sans); font-weight: 650; font-size: 14px; text-align: left; text-align-last: left;
     border: none; border-bottom: 1px dashed var(--line-strong); background: transparent;
-    width: 100%; padding: 2px 18px 3px 0; color: var(--ink); cursor: pointer;
+    width: 100%; padding: 2px 16px 3px 4px; color: var(--ink); cursor: pointer;
     appearance: none; -webkit-appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5' viewBox='0 0 8 5'%3E%3Cpath d='M0 0l4 5 4-5z' fill='%2363636f'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 3px center;
   }
+  .vendorhead select option { text-align: left; }
   .vendorhead select:focus { outline: none; border-bottom-color: var(--accent); }
   .vendorhead select:hover { border-bottom-color: var(--accent); }
   .vendorhead .othername {
@@ -337,26 +341,28 @@
   // architecture (API-first vs. legacy, workflow depth, connector breadth).
   // They are NOT vendor-verified facts — recalibrate per engagement.
   const VENDOR_CATALOG = [
-    { id: "memoq", name: "memoQ", scores: {
-      api: 3, compliance: 3, quality: 3, fileeng: 5, automation: 3, connectors: 3, vendorneutral: 4, tco: 3, support: 4 } },
-    { id: "trados", name: "RWS Trados Enterprise", scores: {
-      api: 3, compliance: 4, quality: 4, fileeng: 5, automation: 3, connectors: 3, vendorneutral: 3, tco: 2, support: 4 } },
-    { id: "phrase", name: "Phrase", scores: {
-      api: 5, compliance: 3, quality: 4, fileeng: 4, automation: 4, connectors: 5, vendorneutral: 5, tco: 3, support: 3 } },
-    { id: "xtm", name: "XTM Cloud", scores: {
-      api: 4, compliance: 4, quality: 4, fileeng: 3, automation: 5, connectors: 3, vendorneutral: 3, tco: 3, support: 3 } },
-    { id: "smartling", name: "Smartling", scores: {
-      api: 5, compliance: 4, quality: 3, fileeng: 3, automation: 4, connectors: 5, vendorneutral: 3, tco: 2, support: 4 } },
-    { id: "across", name: "Across Language Server", scores: {
+    { id: "across", name: "Across", scores: {
       api: 3, compliance: 4, quality: 3, fileeng: 4, automation: 3, connectors: 2, vendorneutral: 3, tco: 3, support: 3 } },
     { id: "crowdin", name: "Crowdin", scores: {
       api: 5, compliance: 3, quality: 2, fileeng: 4, automation: 4, connectors: 5, vendorneutral: 4, tco: 4, support: 3 } },
-    { id: "lokalise", name: "Lokalise", scores: {
-      api: 5, compliance: 3, quality: 2, fileeng: 4, automation: 4, connectors: 5, vendorneutral: 4, tco: 3, support: 3 } },
-    { id: "worldserver", name: "RWS WorldServer", scores: {
-      api: 3, compliance: 5, quality: 4, fileeng: 4, automation: 5, connectors: 3, vendorneutral: 2, tco: 2, support: 4 } },
     { id: "globallink", name: "GlobalLink", scores: {
       api: 3, compliance: 5, quality: 3, fileeng: 4, automation: 4, connectors: 4, vendorneutral: 2, tco: 2, support: 4 } },
+    { id: "lokalise", name: "Lokalise", scores: {
+      api: 5, compliance: 3, quality: 2, fileeng: 4, automation: 4, connectors: 5, vendorneutral: 4, tco: 3, support: 3 } },
+    { id: "memoq", name: "memoQ", scores: {
+      api: 3, compliance: 3, quality: 3, fileeng: 5, automation: 3, connectors: 3, vendorneutral: 4, tco: 3, support: 4 } },
+    { id: "phrase", name: "Phrase", scores: {
+      api: 5, compliance: 3, quality: 4, fileeng: 4, automation: 4, connectors: 5, vendorneutral: 5, tco: 3, support: 3 } },
+    { id: "trados", name: "RWS Trados", scores: {
+      api: 3, compliance: 4, quality: 4, fileeng: 5, automation: 3, connectors: 3, vendorneutral: 3, tco: 2, support: 4 } },
+    { id: "smartcat", name: "Smartcat", scores: {
+      api: 4, compliance: 3, quality: 2, fileeng: 3, automation: 3, connectors: 4, vendorneutral: 3, tco: 4, support: 3 } },
+    { id: "smartling", name: "Smartling", scores: {
+      api: 5, compliance: 4, quality: 3, fileeng: 3, automation: 4, connectors: 5, vendorneutral: 3, tco: 2, support: 4 } },
+    { id: "wordbee", name: "Wordbee", scores: {
+      api: 4, compliance: 3, quality: 3, fileeng: 3, automation: 4, connectors: 3, vendorneutral: 4, tco: 3, support: 3 } },
+    { id: "xtm", name: "XTM", scores: {
+      api: 4, compliance: 4, quality: 4, fileeng: 3, automation: 5, connectors: 3, vendorneutral: 3, tco: 3, support: 3 } },
     { id: "other", name: "Other (custom)", scores: {} } // unlisted TMS — no baseline, score from scratch, unlimited reuse
   ];
 
@@ -411,6 +417,7 @@
       const tot = vendorTotal(v);
       const usedElsewhere = vendors.filter((o, oi) => oi !== i).map(o => o.catalogId);
       const options = VENDOR_CATALOG.map(c =>
+        (c.id === "other" ? '<option disabled>──────────</option>' : '') +
         '<option value="' + c.id + '"' +
           (c.id === v.catalogId ? " selected" : "") +
           (c.id !== "other" && usedElsewhere.indexOf(c.id) !== -1 ? " disabled" : "") +
