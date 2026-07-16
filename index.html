@@ -120,6 +120,8 @@
     background-repeat: no-repeat; background-position: right 3px center;
   }
   .vendorhead select option { text-align: left; }
+  .vendorhead select.placeholder { color: var(--muted); font-weight: 500; font-style: italic; }
+  .scoreselect button:disabled { opacity: .35; cursor: default; pointer-events: none; }
   .vendorhead select:focus { outline: none; border-bottom-color: var(--accent); }
   .vendorhead select:hover { border-bottom-color: var(--accent); }
   .vendorhead .othername {
@@ -367,11 +369,6 @@
   ];
 
   function catalogById(id) { return VENDOR_CATALOG.find(v => v.id === id) || null; }
-  function nextUnusedCatalogId() {
-    const used = vendors.map(v => v.catalogId);
-    const nextFixed = VENDOR_CATALOG.find(c => c.id !== "other" && used.indexOf(c.id) === -1);
-    return nextFixed ? nextFixed.id : "other"; // Other is never exhausted
-  }
 
   let vendors = [];
   const weights = {};
@@ -381,9 +378,13 @@
     return { catalogId: catalogId, scores: Object.assign({}, c.scores), customName: "" };
   }
 
+  function makeBlankVendor() {
+    return { catalogId: null, scores: {}, customName: "" };
+  }
+
   function seed() {
     CRITERIA.forEach(c => weights[c.id] = c.weight);
-    vendors = ["memoq", "trados", "phrase"].map(makeVendor);
+    vendors = [makeBlankVendor(), makeBlankVendor(), makeBlankVendor()];
   }
 
   function escapeAttr(s) { return String(s).replace(/"/g, "&quot;").replace(/</g, "&lt;"); }
@@ -416,16 +417,19 @@
       th.className = "vendor";
       const tot = vendorTotal(v);
       const usedElsewhere = vendors.filter((o, oi) => oi !== i).map(o => o.catalogId);
-      const options = VENDOR_CATALOG.map(c =>
-        (c.id === "other" ? '<option disabled>──────────</option>' : '') +
-        '<option value="' + c.id + '"' +
-          (c.id === v.catalogId ? " selected" : "") +
-          (c.id !== "other" && usedElsewhere.indexOf(c.id) !== -1 ? " disabled" : "") +
-        '>' + c.name + '</option>'
-      ).join("");
+      const unpicked = v.catalogId == null;
+      const options =
+        (unpicked ? '<option value="" disabled selected hidden>Choose TMS…</option>' : '') +
+        VENDOR_CATALOG.map(c =>
+          (c.id === "other" ? '<option disabled>──────────</option>' : '') +
+          '<option value="' + c.id + '"' +
+            (c.id === v.catalogId ? " selected" : "") +
+            (c.id !== "other" && usedElsewhere.indexOf(c.id) !== -1 ? " disabled" : "") +
+          '>' + c.name + '</option>'
+        ).join("");
       th.innerHTML =
         '<div class="vendorhead">' +
-          '<select data-vsel="' + i + '" aria-label="Choose TMS">' + options + '</select>' +
+          '<select data-vsel="' + i + '"' + (unpicked ? ' class="placeholder"' : '') + ' aria-label="Choose TMS">' + options + '</select>' +
           (v.catalogId === "other" ?
             '<input type="text" class="othername" data-oname="' + i + '" value="' + escapeAttr(v.customName || "") + '" placeholder="Name this TMS" aria-label="Custom TMS name">' : '') +
           '<span class="score">' + (tot == null ? "—" : tot.toFixed(1)) + '<small>/100</small></span>' +
@@ -454,13 +458,14 @@
       vendors.forEach((v, vi) => {
         const sc = document.createElement("td");
         sc.className = "scorecell";
+        const dis = v.catalogId == null ? " disabled" : "";
         let html = '<div class="scoreselect">';
         for (let n = 1; n <= 5; n++) {
           const sel = v.scores[c.id] === n ? " sel" : "";
-          html += '<button class="' + sel.trim() + '" data-set="' + vi + ':' + c.id + ':' + n + '" aria-label="Score ' + n + '">' + n + '</button>';
+          html += '<button class="' + sel.trim() + '"' + dis + ' data-set="' + vi + ':' + c.id + ':' + n + '" aria-label="Score ' + n + '">' + n + '</button>';
         }
         const naSel = v.scores[c.id] === "na" ? " sel" : "";
-        html += '<button class="nabtn' + naSel + '" data-set="' + vi + ':' + c.id + ':na" aria-label="Not applicable">N/A</button>';
+        html += '<button class="nabtn' + naSel + '"' + dis + ' data-set="' + vi + ':' + c.id + ':na" aria-label="Not applicable">N/A</button>';
         html += '</div>';
         sc.innerHTML = html;
         tr.appendChild(sc);
@@ -528,6 +533,7 @@
     const set = e.target.getAttribute("data-set");
     if (set) {
       const [vi, cid, val] = set.split(":");
+      if (vendors[vi].catalogId == null) return; // pick a TMS before scoring
       vendors[vi].scores[cid] = (val === "na") ? "na" : Number(val);
       render();
       return;
@@ -574,8 +580,7 @@
   const addVendorBtn = document.getElementById("addVendor");
 
   addVendorBtn.addEventListener("click", () => {
-    const nextId = nextUnusedCatalogId();
-    vendors.push(makeVendor(nextId));
+    vendors.push(makeBlankVendor());
     render();
   });
 
@@ -585,7 +590,7 @@
     const out = {
       generated: new Date().toISOString(),
       criteria: CRITERIA.map(c => ({ id: c.id, name: c.name, weight: Number(weights[c.id]) || 0 })),
-      vendors: vendors.map(v => ({
+      vendors: vendors.filter(v => v.catalogId != null).map(v => ({
         name: v.catalogId === "other" && v.customName && v.customName.trim() ? v.customName.trim() : catalogById(v.catalogId).name,
         scores: v.scores,
         weightedTotal: (function(){ const t = vendorTotal(v); return t == null ? null : Number(t.toFixed(1)); })()
