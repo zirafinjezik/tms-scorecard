@@ -6,7 +6,7 @@ against 67 criteria, gate on the requirements that are non-negotiable, weight th
 categories by who is actually buying, then test whether the winner survives
 disagreement about the weights.
 
-**Live:** _add your Vercel URL here_
+**Live:** https://tms-scorecard.vercel.app/
 
 ---
 
