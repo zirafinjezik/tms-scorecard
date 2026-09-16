@@ -10,6 +10,23 @@ disagreement about the weights.
 
 ---
 
+## What it looks like
+
+![The scorecard: buyer-profile weighting and live ranking](docs/scorecard.png)
+
+Pick a buyer profile, adjust the category weights, and score each platform. The
+ranking updates live, with coverage and evidence quality shown alongside the total.
+
+![The sensitivity analysis: robustness under weighting disagreement](docs/sensitivity.png)
+
+Then stress-test it. The sensitivity analysis re-ranks under 500 perturbed
+weightings and tells you, in plain language, whether the winner is robust or whether
+the weights are quietly making the decision. Above, the Enterprise consolidation
+profile produces a defensible-but-weight-sensitive result: the winner holds 84% of
+the time, and the panel names exactly which single category would flip it.
+
+---
+
 ## Why this exists
 
 Most TMS comparisons are a feature grid with a total at the bottom. Two problems
