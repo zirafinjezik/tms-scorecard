@@ -1,0 +1,21 @@
+{
+  "name": "tms-evaluation-scorecard",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "A weighted, buyer-side scorecard for translation management system selection, with must-have gating and a seeded sensitivity analysis.",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node test/scoring.test.mjs"
+  },
+  "dependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.1",
+    "vite": "^5.4.2"
+  }
+}
