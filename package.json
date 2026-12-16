@@ -8,7 +8,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node test/scoring.test.mjs"
+    "test": "node test/scoring.test.mjs && node test/session.test.mjs && node test/memo.test.mjs"
   },
   "dependencies": {
     "react": "^18.3.1",

@@ -1,4 +1,4 @@
-import { useMemo, useState, useCallback } from 'react'
+import { useMemo, useState, useCallback, useEffect } from 'react'
 import {
   CATEGORIES,
   PROFILES,
@@ -17,6 +17,9 @@ import {
   toCsv,
 } from './scoring.js'
 import { SAMPLE_CANDIDATES } from './sampleData.js'
+import { DEFAULT_MEMO, loadSession, saveSession, parseEvaluation, serializeEvaluation } from './session.js'
+import { buildMemo, robustClass, robustReading } from './memo.js'
+import DecisionMemo from './DecisionMemo.jsx'
 
 const uid = () => Math.random().toString(36).slice(2, 9)
 
@@ -33,11 +36,22 @@ function download(filename, text, type) {
 }
 
 export default function App() {
-  const [candidates, setCandidates] = useState(SAMPLE_CANDIDATES)
-  const [profileKey, setProfileKey] = useState('software')
-  const [weights, setWeights] = useState({ ...PROFILES.software.weights })
-  const [mustHaves, setMustHaves] = useState({})
-  const [threshold, setThreshold] = useState(3)
+  // The last evaluation in this browser, if there is one. Read once.
+  const [saved] = useState(() => loadSession(localStorage))
+  const [candidates, setCandidates] = useState(saved?.candidates ?? SAMPLE_CANDIDATES)
+  const [profileKey, setProfileKey] = useState(saved?.profile ?? 'software')
+  const [weights, setWeights] = useState(saved?.weights ?? { ...PROFILES.software.weights })
+  const [mustHaves, setMustHaves] = useState(saved?.mustHaves ?? {})
+  const [threshold, setThreshold] = useState(saved?.threshold ?? 3)
+  const [memoMeta, setMemoMeta] = useState(saved?.memo ?? DEFAULT_MEMO)
+  const [memoOpen, setMemoOpen] = useState(false)
+  const [saveFailed, setSaveFailed] = useState(false)
+
+  // Autosave: every change is written to this browser's localStorage.
+  useEffect(() => {
+    const ok = saveSession(localStorage, { profile: profileKey, weights, threshold, mustHaves, candidates, memo: memoMeta })
+    setSaveFailed(!ok)
+  }, [candidates, profileKey, weights, mustHaves, threshold, memoMeta])
   const [openCats, setOpenCats] = useState(() => ({ [CATEGORIES[0].id]: true }))
   const [sens, setSens] = useState(null)
   const [showMethod, setShowMethod] = useState(false)
@@ -103,7 +117,7 @@ export default function App() {
     download(
       'tms-evaluation.json',
       JSON.stringify(
-        { profile: profileKey, weights, threshold, mustHaves, candidates, exportedAt: new Date().toISOString() },
+        serializeEvaluation({ profile: profileKey, weights, threshold, mustHaves, candidates, memo: memoMeta }),
         null,
         2,
       ),
@@ -115,19 +129,25 @@ export default function App() {
     if (!file) return
     const reader = new FileReader()
     reader.onload = () => {
+      let data = null
       try {
-        const data = JSON.parse(String(reader.result))
-        if (Array.isArray(data.candidates)) setCandidates(data.candidates)
-        if (data.weights) {
-          setWeights(data.weights)
-          setProfileKey(data.profile || 'custom')
-        }
-        if (data.mustHaves) setMustHaves(data.mustHaves)
-        if (typeof data.threshold === 'number') setThreshold(data.threshold)
-        setSens(null)
+        data = parseEvaluation(JSON.parse(String(reader.result)))
       } catch {
-        alert('That file was not a valid evaluation export.')
+        data = null
       }
+      if (!data) {
+        alert('That file was not a valid evaluation export.')
+        return
+      }
+      if (data.candidates) setCandidates(data.candidates)
+      if (data.weights) {
+        setWeights(data.weights)
+        setProfileKey(data.profile)
+      }
+      if (data.mustHaves) setMustHaves(data.mustHaves)
+      if (data.threshold !== undefined) setThreshold(data.threshold)
+      if (data.memo) setMemoMeta(data.memo)
+      setSens(null)
     }
     reader.readAsText(file)
     e.target.value = ''
@@ -135,8 +155,14 @@ export default function App() {
 
   const mustHaveCount = Object.values(mustHaves).filter(Boolean).length
 
+  const memo = useMemo(
+    () => (memoOpen ? buildMemo({ candidates, weights, profileKey, mustHaves, threshold, meta: memoMeta }) : null),
+    [memoOpen, candidates, weights, profileKey, mustHaves, threshold, memoMeta],
+  )
+  const closeMemo = useCallback(() => setMemoOpen(false), [])
+
   return (
-    <div className="app">
+    <div className={'app' + (memoOpen ? ' memo-open' : '')}>
       <header className="masthead">
         <div className="masthead-inner">
           <div>
@@ -198,7 +224,7 @@ export default function App() {
           <WeightEditor weights={weights} weightSum={weightSum} setWeight={setWeight} />
         </section>
 
-        <ResultsPanel ranked={ranked} weights={weights} mustHaveCount={mustHaveCount} threshold={threshold} />
+        <ResultsPanel ranked={ranked} weights={weights} mustHaveCount={mustHaveCount} threshold={threshold} openMemo={() => setMemoOpen(true)} />
 
         <SensitivityPanel sens={sens} runSensitivity={runSensitivity} candidateCount={candidates.length} />
 
@@ -217,7 +243,10 @@ export default function App() {
           </div>
 
           {candidates.length === 0 ? (
-            <p className="empty">No platforms yet. Add one, or import an evaluation.</p>
+            <p className="empty">
+              No platforms yet. Add one, import an evaluation, or{' '}
+              <button className="link-btn" onClick={() => { setCandidates(SAMPLE_CANDIDATES); setSens(null) }}>load the sample platforms</button>.
+            </p>
           ) : (
             <div className="scoretable">
               <div className="scoretable-inner">
@@ -246,12 +275,17 @@ export default function App() {
 
         <footer className="foot">
           <p>
-            Scores are held in the page only. Export to keep them. Unassessed criteria are excluded
+            {saveFailed
+              ? 'This browser is blocking storage, so the evaluation is held in the page only. Export JSON to keep it. '
+              : 'Your evaluation is saved automatically in this browser and is not uploaded anywhere. Export JSON to back it up or move it to another machine. '}
+            Unassessed criteria are excluded
             from the average, not counted as zero, and category weights renormalise over whatever you
             have scored so far.
           </p>
         </footer>
       </main>
+
+      {memo && <DecisionMemo memo={memo} meta={memoMeta} setMeta={setMemoMeta} onClose={closeMemo} />}
     </div>
   )
 }
@@ -325,7 +359,7 @@ function WeightEditor({ weights, weightSum, setWeight }) {
   )
 }
 
-function ResultsPanel({ ranked, weights, mustHaveCount, threshold }) {
+function ResultsPanel({ ranked, weights, mustHaveCount, threshold, openMemo }) {
   const scored = ranked.filter((r) => r.value !== null)
   const top = scored[0]?.value ?? null
   return (
@@ -337,6 +371,9 @@ function ResultsPanel({ ranked, weights, mustHaveCount, threshold }) {
             ? `${mustHaveCount} must-have${mustHaveCount > 1 ? 's' : ''}, gate at ${threshold}/5`
             : 'no must-haves set'}
         </span>
+        <button className="primary memo-open-btn" onClick={openMemo} disabled={ranked.length === 0}>
+          Decision memo
+        </button>
       </div>
       {ranked.length === 0 ? (
         <p className="empty">Add and score a platform to see a ranking.</p>
@@ -478,17 +515,6 @@ function SensitivityPanel({ sens, runSensitivity, candidateCount }) {
       )}
     </section>
   )
-}
-
-function robustClass(r) {
-  if (r >= 0.85) return 'high'
-  if (r >= 0.65) return 'mid'
-  return 'low'
-}
-function robustReading(r) {
-  if (r >= 0.85) return 'Robust. The recommendation holds across reasonable disagreement about the weights.'
-  if (r >= 0.65) return 'Defensible, but weight-sensitive. State the weighting you chose and why.'
-  return 'Fragile. The weights are deciding this, not the platforms. Do not present it as clear-cut.'
 }
 
 function CandidateHeader({ candidates, renameCandidate, removeCandidate }) {
