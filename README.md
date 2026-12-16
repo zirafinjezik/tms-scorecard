@@ -48,6 +48,38 @@ This tool fixes both:
 Evidence and confidence are tracked per score, so a 5 you read in a brochure never
 looks the same as a 5 you verified in a trial.
 
+## The decision memo
+
+![The decision memo: one A4 page](docs/decision-memo.png)
+
+The scoring grid is for the evaluator. The people who sign off the purchase need one
+page. **Decision memo** builds it from the current evaluation and prints through the
+browser's own dialog (print, or save as PDF):
+
+- the recommendation, with the score, the margin over the runner-up and the
+  robustness figure in one sentence
+- the full ranking, including every disqualified platform and the must-have it failed
+- the basis: the weighting used and the must-haves
+- where the leading platform is strongest and weakest, and what would flip the result
+- the caveats, written by the tool from the data: criteria not yet assessed, scores
+  that rest on vendor claims only, platforms assessed to different depths, a
+  disqualification that only comes from a missing assessment
+
+The memo uses the same ranking and the same seeded sensitivity run as the screen, so
+the page and the tool cannot disagree. In the sample above the highest-scoring
+platform is not the one recommended: it fails a must-have.
+
+If the content is long, the sheet steps down to a denser type size to stay on one
+page. **Copy as text** gives the same memo as Markdown for an email or a wiki page.
+
+## Autosave
+
+The evaluation is saved in the browser (localStorage) on every change and restored on
+the next visit: platforms, scores, evidence notes, weights, must-haves and the memo's
+title and names. Nothing is uploaded. Export JSON remains the way to back an
+evaluation up or move it to another machine, and exports made before this feature
+still import. On a shared computer, use **Clear** before you leave.
+
 ## The model
 
 67 criteria across 10 categories:
@@ -104,11 +136,13 @@ Clear them, or load a real evaluation over the top.
 npm install
 npm run dev      # local dev server
 npm run build    # production build into dist/
-npm test         # 25 assertions over the scoring engine
+npm test         # 77 assertions: scoring engine, saved sessions, decision memo
 ```
 
 The scoring logic lives in `src/scoring.js` as pure functions with no React or DOM
-dependency, so the maths can be reasoned about and tested on its own. `src/criteria.js`
+dependency, so the maths can be reasoned about and tested on its own. `src/memo.js`
+(the memo's content) and `src/session.js` (saving, loading, import checks) follow the
+same rule. `src/criteria.js`
 holds the model: categories, criteria, profiles, and scales.
 
 ## Deploying to Vercel
